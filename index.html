@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fake Loading Screen</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    height: 100vh;
+    overflow: hidden;
+    background: #111a26;
+    color: #fff;
+    font-family: "Segoe UI", system-ui, sans-serif;
+  }
+
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .screen[hidden] { display: none; }
+
+  /* Стартовый экран */
+  input, button {
+    width: 280px;
+    padding: 10px 12px;
+    font: inherit;
+    border: 2px solid #8fa3b8;
+  }
+  input { background: #fff; color: #111; }
+  button { background: #0067c0; color: #fff; cursor: pointer; }
+  input:focus-visible, button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .hint { color: #a9bacb; font-size: 14px; }
+
+  /* Экран загрузки */
+  #loader { cursor: none; user-select: none; overflow: hidden; }
+
+  .wallpaper {
+    position: absolute;
+    inset: -80px;
+    filter: blur(50px);
+    background:
+      radial-gradient(circle at 65% 32%, #1479d1 0 13%, transparent 24%),
+      radial-gradient(ellipse at 42% 45%, #cfe6f5 0 10%, transparent 30%),
+      radial-gradient(ellipse at 55% 75%, #c89a6b 0 16%, transparent 42%),
+      radial-gradient(ellipse at 90% 55%, #6b4526 0 10%, transparent 35%),
+      #1c2430;
+  }
+
+  .avatar, .username, .status { position: relative; }
+
+  .avatar {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .45);
+  }
+
+  .username {
+    font-size: 42px;
+    font-weight: 300;
+    max-width: 90vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 20px;
+  }
+
+  .spinner { position: relative; width: 28px; height: 28px; }
+  .spinner i {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    animation: orbit 3s infinite;
+  }
+  .spinner i::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 12px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .spinner i:nth-child(2) { animation-delay: .15s; }
+  .spinner i:nth-child(3) { animation-delay: .3s; }
+  .spinner i:nth-child(4) { animation-delay: .45s; }
+  .spinner i:nth-child(5) { animation-delay: .6s; }
+
+  @keyframes orbit {
+    0%   { transform: rotate(180deg); opacity: 1; animation-timing-function: ease-out; }
+    30%  { transform: rotate(410deg); opacity: 1; animation-timing-function: linear; }
+    40%  { transform: rotate(500deg); opacity: 1; animation-timing-function: ease-in-out; }
+    70%  { transform: rotate(770deg); opacity: 1; animation-timing-function: ease-in; }
+    80%  { transform: rotate(900deg); opacity: 0; }
+    100% { transform: rotate(900deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<form class="screen" id="setup">
+  <input id="nick" placeholder="Введите ник" maxlength="24" autocomplete="off" required autofocus>
+  <button type="submit">Запустить</button>
+  <p class="hint">Выход: клавиша Esc</p>
+</form>
+
+<div class="screen" id="loader" hidden>
+  <div class="wallpaper"></div>
+  <svg class="avatar" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true">
+    <circle cx="50" cy="38" r="14"/>
+    <path d="M27 78 C27 48 73 48 73 78"/>
+  </svg>
+  <div class="username" id="username"></div>
+  <div class="status">
+    <div class="spinner"><i></i><i></i><i></i><i></i><i></i></div>
+    <span id="message"></span>
+  </div>
+</div>
+
+<script>
+  const setup = document.getElementById('setup');
+  const loader = document.getElementById('loader');
+  const message = document.getElementById('message');
+
+  // [через сколько секунд показать, текст]
+  const steps = [
+    [0, 'Welcome'],
+    [6, 'Loading'],
+    [20, 'Preparing your desktop'],
+    [40, 'Still loading'],
+    [65, 'This is taking longer than usual'],
+    [95, 'Please do not turn off your computer']
+  ];
+  let timers = [];
+
+  function start(event) {
+    event.preventDefault();
+    const nick = document.getElementById('nick').value.trim();
+    if (!nick) return;
+
+    document.getElementById('username').textContent = nick;
+    setup.hidden = true;
+    loader.hidden = false;
+    document.activeElement.blur();
+
+    timers = steps.map(([sec, text]) =>
+      setTimeout(() => message.textContent = text, sec * 1000)
+    );
+
+    // Если браузер не дал полный экран, загрузка всё равно работает
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  function stop() {
+    timers.forEach(clearTimeout);
+    loader.hidden = true;
+    setup.hidden = false;
+    if (document.fullscreenElement) document.exitFullscreen();
+  }
+
+  setup.addEventListener('submit', start);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') stop();
+  });
+
+  // В полном экране браузер сам перехватывает Esc, поэтому ловим выход из него
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) stop();
+  });
+</script>
+</body>
+</html>
